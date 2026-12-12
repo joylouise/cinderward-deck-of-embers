@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cinderward — Deck of Embers</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="stage">
+  <div id="backdrop"></div>
+  <header id="topbar">
+    <div id="brand">🔥 CINDERWARD <span>Deck of Embers</span></div>
+    <div id="runstats"></div>
+    <div id="topbtns">
+      <button id="btn-deck" title="View deck (D)">🂡 Deck <b id="deck-count">10</b></button>
+      <button id="btn-map" title="View map (Tab)">🗺 Map</button>
+      <button id="btn-help" title="How to play (H)">? Help</button>
+      <button id="btn-sound" title="Sound on/off (M)">🔊</button>
+    </div>
+  </header>
+  <main id="screen"></main>
+  <div id="overlay" class="hidden"></div>
+  <div id="toast" class="hidden"></div>
+</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
