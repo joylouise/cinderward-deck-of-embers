@@ -31,7 +31,7 @@ only needed for `serve.ts` and the make.fun hand-in (`main.ts`).
   🏕️ rest sites (heal or upgrade a card), 🛒 shops, ❓ mystery events,
   🎁 treasure, and 👑 the boss on floor 15.
 - **Combat:** 3 Energy per turn, draw 5 cards. Click a card (or press
-  **1–9**), then click a target if it needs one. **E** ends the turn.
+  **1–9**, **0** for the tenth), then click a target if it needs one. **E** ends the turn.
   The icon above each enemy is its **intent** — exactly what it will do next.
 - **Statuses:** 💥 Vulnerable (+50% damage taken), 🌀 Weak (−25% damage
   dealt), ☠ Poison (ticks through Block), 💪 Strength, 🦶 Dexterity,
@@ -39,7 +39,7 @@ only needed for `serve.ts` and the make.fun hand-in (`main.ts`).
 - **Build:** draft 1 of 3 cards after every fight, upgrade cards at rest
   sites, remove weak cards at shops, collect 10 relics and 6 potions.
   35 cards, 14 enemy types, elites and a boss. Every card can be upgraded.
-- **Keys:** 1–9 play card · E/Space end turn · D deck · H help · M mute ·
+- **Keys:** 1–9, 0 play card · E/Space end turn · D deck · H help · M mute ·
   Esc cancel/close. Add `?seed=<anything>` to replay a run.
 
 ## Structure

@@ -13,7 +13,7 @@ export function cardHTML(card, opts = {}) {
   const classes = ['card', def.type, def.rarity === 'rare' ? 'rare' : '',
     opts.unplayable ? 'unplayable' : '', opts.selected ? 'selected' : '',
     opts.static ? 'static' : '', opts.pickable ? 'pickable' : ''].join(' ');
-  const rot = opts.rotation ? `transform: rotate(${opts.rotation}deg) translateY(${Math.abs(opts.rotation) * 1.6}px);` : '';
+  const rot = opts.rotation ? `transform: rotate(${opts.rotation}deg) translateY(${Math.abs(opts.rotation) * 0.8}px);` : '';
   return `<div class="${classes}" ${opts.index !== undefined ? `data-hand="${opts.index}"` : ''}
       ${opts.data ? opts.data : ''} style="${rot} z-index:${opts.z || 1}"
       title="${esc(def.name)} — ${esc(def.type)}, ${def.cost} energy">
@@ -22,7 +22,7 @@ export function cardHTML(card, opts = {}) {
     <div class="cart">${cardArt(def.art, def.hue)}</div>
     <div class="ctype">${def.type} · ${def.rarity}</div>
     <div class="ctext">${cardText(card)}</div>
-    ${opts.hotkey ? `<div class="hotkey">${opts.hotkey}</div>` : ''}
+    ${opts.hotkey !== undefined ? `<div class="hotkey">${opts.hotkey}</div>` : ''}
   </div>`;
 }
 
@@ -97,19 +97,24 @@ export function mapSVG(run, availableIds) {
     const avail = availableIds.includes(n.id);
     const visited = run.visited.includes(n.id);
     const current = run.nodeId === n.id;
-    const r = n.type === 'boss' ? 27 : n.type === 'elite' ? 20 : 17;
+    // Radii stay well under the 34px row spacing so nodes in a column
+    // never overlap the row above or below.
+    const r = n.type === 'boss' ? 22 : n.type === 'elite' ? 16 : 14;
     const fill = current ? '#a34d16' : visited ? '#3a2a1c' : avail ? '#4a2c14' : '#241812';
     const stroke = current ? '#ffd166' : avail ? '#ff8a3c' : visited ? '#8a6a44' : '#5a4030';
     nodes += `<g class="map-node ${avail ? 'avail' : ''}" data-node="${n.id}"
         opacity="${visited && !current ? 0.75 : 1}">
       <circle class="ring" cx="${n.x}" cy="${n.y}" r="${r}" fill="${fill}"
         stroke="${stroke}" stroke-width="3"/>
-      <text x="${n.x}" y="${n.y + (n.type === 'boss' ? 11 : 7)}" text-anchor="middle"
-        font-size="${n.type === 'boss' ? 28 : 19}">${NODE_ICONS[n.type]}</text>
-      ${n.type === 'boss' ? `<text x="${n.x}" y="${n.y - 46}" text-anchor="middle"
-        font-size="19" font-weight="bold" fill="#ffb35c" letter-spacing="2">THE CINDER KING</text>` : ''}
-      ${current ? `<text x="${n.x}" y="${n.y + r + 19}" text-anchor="middle" font-size="14"
-        font-weight="bold" fill="#ffd166">▲ YOU</text>` : ''}
+      <text x="${n.x}" y="${n.y + (n.type === 'boss' ? 8 : 6)}" text-anchor="middle"
+        font-size="${n.type === 'boss' ? 23 : 16}">${NODE_ICONS[n.type]}</text>
+      ${n.type === 'boss' ? `<text x="${n.x}" y="${n.y - r - 13}" text-anchor="middle"
+        font-size="19" font-weight="bold" fill="#ffb35c" letter-spacing="2"
+        stroke="#120a06" stroke-width="4" paint-order="stroke">👑 THE CINDER KING</text>` : ''}
+      ${current ? `<text x="${n.x < 490 ? n.x + r + 8 : n.x - r - 8}" y="${n.y + 5}"
+        text-anchor="${n.x < 490 ? 'start' : 'end'}" font-size="15"
+        font-weight="bold" fill="#ffd166" stroke="#120a06" stroke-width="4"
+        paint-order="stroke">${n.x < 490 ? '◀ YOU' : 'YOU ▶'}</text>` : ''}
     </g>`;
   }
   return `<svg id="map-svg" viewBox="0 0 980 560" xmlns="http://www.w3.org/2000/svg">${edges}${nodes}</svg>`;

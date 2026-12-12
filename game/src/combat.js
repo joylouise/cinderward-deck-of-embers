@@ -20,7 +20,7 @@ export function startCombat(run, kind) {
     kind, enemies, turn: 0, energy: 3, maxEnergy: 3,
     drawPile: run.rng.shuffle(run.deck.map((c) => ({ ...c, bonus: 0 }))),
     hand: [], discardPile: [], exhaustPile: [],
-    player: { block: 0, str: 0, dex: 0, vuln: 0, weak: 0, plated: 0,
+    player: { block: 0, str: 0, dex: 0, vuln: 0, vulnFresh: 0, weak: 0, plated: 0,
               strPerTurn: 0, intangible: 0, dexLoss: 0 },
     drawNext: 0, firstAttackBonus: run.relics.includes('whetstone') ? 4 : 0,
     over: null, log: [],
@@ -58,7 +58,9 @@ export function beginTurn(run, combat) {
   const events = [];
   combat.turn += 1; run.stats.turns += 1;
   const p = combat.player;
-  p.block = 0;
+  // Block resets each turn — except turn 1, where startCombat relics
+  // (Stone Skin's 8 Block) must survive into the first enemy phase.
+  if (combat.turn > 1) p.block = 0;
   if (p.strPerTurn) { p.str += p.strPerTurn; events.push({ kind: 'buff', who: 'hero', text: `+${p.strPerTurn} Strength` }); }
   if (p.dexLoss) p.dex -= p.dexLoss;
   combat.energy = combat.maxEnergy + (combat.turn === 1 && run.relics.includes('lantern') ? 1 : 0);
@@ -113,17 +115,23 @@ export function damagePlayer(run, combat, raw, events) {
   run.hp -= dmg;
   events.push({ kind: 'damage', who: 'hero', amount: dmg, blocked });
   if (dmg > 0 && run.relics.includes('thornCrown')) events.push({ kind: 'thorns' });
-  if (run.hp <= 0) {
-    if (run.relics.includes('phoenix') && !run.phoenixUsed) {
-      run.phoenixUsed = true;
-      run.hp = Math.ceil(run.maxHp * 0.3);
-      events.push({ kind: 'phoenix', hp: run.hp });
-    } else {
-      run.hp = 0; combat.over = 'lose';
-      events.push({ kind: 'playerDeath' });
-    }
-  }
+  checkPlayerDeath(run, combat, events);
   return dmg;
+}
+
+// Every lethal path (enemy hits, self-hurt cards) goes through the
+// Phoenix Feather check before the run is declared lost.
+export function checkPlayerDeath(run, combat, events) {
+  if (run.hp > 0 || combat.over) return false;
+  if (run.relics.includes('phoenix') && !run.phoenixUsed) {
+    run.phoenixUsed = true;
+    run.hp = Math.ceil(run.maxHp * 0.3);
+    events.push({ kind: 'phoenix', hp: run.hp });
+    return false;
+  }
+  run.hp = 0; combat.over = 'lose';
+  events.push({ kind: 'playerDeath' });
+  return true;
 }
 
 export function canPlay(combat, card) {
@@ -147,7 +155,12 @@ export function playCard(run, combat, handIndex, targetUid = null) {
   if (def.selfHurt) {
     run.hp -= def.selfHurt;
     events.push({ kind: 'damage', who: 'hero', amount: def.selfHurt, blocked: 0, self: true });
-    if (run.hp <= 0) { run.hp = 0; combat.over = 'lose'; events.push({ kind: 'playerDeath' }); }
+    if (checkPlayerDeath(run, combat, events)) {
+      // Died paying the cost: the rest of the card never resolves.
+      if (def.exhaust || def.type === 'power') combat.exhaustPile.push(card);
+      else combat.discardPile.push(card);
+      return events;
+    }
   }
   if (def.dmg) {
     let base = def.dmg + (card.bonus || 0) + p.str;
@@ -227,6 +240,11 @@ function checkWin(combat, events) {
 export function endTurn(run, combat) {
   const events = [];
   const p = combat.player;
+  // Player Weak decays at the end of the PLAYER phase: a stack an enemy
+  // applied last round weakens this whole turn's attacks, then expires.
+  // (Decaying it after the enemy phase would erase a fresh 1-stack
+  // before it ever affected a single card.)
+  p.weak = Math.max(0, p.weak - 1);
   if (p.plated) { p.block += p.plated; events.push({ kind: 'block', who: 'hero', amount: p.plated }); }
   combat.discardPile.push(...combat.hand);
   combat.hand = [];
@@ -257,18 +275,28 @@ export function endTurn(run, combat) {
     }
     if (it.block) { enemy.block += it.block; events.push({ kind: 'block', who: enemy.uid, amount: it.block }); }
     if (it.str) { enemy.str += it.str; events.push({ kind: 'buff', who: enemy.uid, text: `+${it.str} Strength` }); }
-    if (it.vuln) { p.vuln += it.vuln; events.push({ kind: 'status', who: 'hero', text: `💥 ${it.vuln} Vulnerable` }); }
+    if (it.vuln) { p.vuln += it.vuln; p.vulnFresh += it.vuln;
+      events.push({ kind: 'status', who: 'hero', text: `💥 ${it.vuln} Vulnerable` }); }
     if (it.weak) { p.weak += it.weak; events.push({ kind: 'status', who: 'hero', text: `🌀 ${it.weak} Weak` }); }
     checkWin(combat, events);
   }
-  // status decay at end of the round
+  // Status decay at end of the round. Enemy Weak/Vulnerable applied
+  // during the player phase have already done their work (weakened this
+  // enemy phase / amplified this turn's attacks), so they tick down now.
   for (const enemy of combat.enemies) {
     enemy.vuln = Math.max(0, enemy.vuln - 1);
     enemy.weak = Math.max(0, enemy.weak - 1);
     if (!enemy.dead) rollIntent(run, combat, enemy);
   }
-  p.vuln = Math.max(0, p.vuln - 1);
-  p.weak = Math.max(0, p.weak - 1);
+  // Player Vulnerable is the mirror image: stacks applied THIS enemy
+  // phase (vulnFresh) must survive to amplify the NEXT enemy phase, so
+  // only pre-existing stacks decay. Remaining duration is whichever
+  // lasts longer: old stacks minus this round, or the fresh stacks.
+  // Player Weak already decayed at the end of the player phase above,
+  // so a fresh enemy-applied stack weakens the whole next turn.
+  const oldVuln = p.vuln - p.vulnFresh;
+  p.vuln = Math.max(Math.max(0, oldVuln - 1), p.vulnFresh);
+  p.vulnFresh = 0;
   p.intangible = Math.max(0, p.intangible - 1);
   if (!combat.over) events.push(...beginTurn(run, combat));
   return events;

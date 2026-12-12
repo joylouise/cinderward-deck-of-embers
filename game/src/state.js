@@ -47,11 +47,13 @@ export function generateMap(rng) {
       }
     }
   }
-  // layout coordinates in a 980x560 box, boss at top
+  // Layout coordinates in a 980x560 box, boss at top. The boss row sits
+  // at y=64 (not the very edge) so its "THE CINDER KING" label above the
+  // node stays inside the viewBox; the bottom row ends at y=540.
   for (const row of rows) for (const node of row) {
     node.x = row.length === 1 ? 490
       : 130 + (node.col / (row.length - 1)) * 720 + ((node.row * 37 + node.col * 53) % 41) - 20;
-    node.y = 528 - node.row * (500 / (FLOORS - 1));
+    node.y = 540 - node.row * (476 / (FLOORS - 1));
   }
   return rows;
 }
@@ -81,7 +83,11 @@ export function cardDef(card) {
 }
 export function cardText(card) {
   const def = cardDef(card);
-  return def.text.replace(/\{(\w+)\}/g, (_, k) => def[k] ?? '');
+  let text = def.text.replace(/\{(\w+)\}/g, (_, k) => def[k] ?? '');
+  // Upgrades that remove Exhaust (Limit Break+, Catalyst+) must not
+  // keep advertising it.
+  if (!def.exhaust) text = text.replace(/\s*<b>Exhaust<\/b>\./g, '');
+  return text;
 }
 export function rewardChoices(rng, run, elite = false) {
   const pool = Object.keys(CARDS).filter((id) => CARDS[id].rarity !== 'starter');

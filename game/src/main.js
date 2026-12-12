@@ -75,7 +75,7 @@ function showTitle() {
       and dethrone the Cinder King on floor 15.</div>
     <button class="btn big" id="btn-start">🔥 Begin the Climb</button>
     <div class="seed-line">Seed <input id="seed-input" placeholder="random">
-      · click cards or press 1–9 · <b>E</b> end turn · <b>D</b> deck · <b>H</b> help</div>
+      · click cards or press 1–9, 0 · <b>E</b> end turn · <b>D</b> deck · <b>H</b> help</div>
   </div>`;
   document.getElementById('btn-start').onclick = () => {
     const raw = document.getElementById('seed-input').value.trim() || params.get('seed');
@@ -144,10 +144,12 @@ function renderCombat() {
     targetable: targeting && !e.dead, dead: e.dead })).join('');
   const n = combat.hand.length;
   const hand = combat.hand.map((card, i) => cardHTML(card, {
-    index: i, z: i + 1, hotkey: i + 1,
-    rotation: n > 1 ? (i - (n - 1) / 2) * Math.min(5, 26 / n) : 0,
+    index: i, z: i + 1, hotkey: (i + 1) % 10, // tenth card answers to 0
+    rotation: n > 1 ? (i - (n - 1) / 2) * Math.min(3.2, 17 / n) : 0,
     unplayable: !canPlay(combat, card), selected: selected === i,
   })).join('');
+  // Big hands shrink to fit between the piles instead of spilling off-stage.
+  const handScale = Math.min(1, 790 / Math.max(1, n * 138));
   const potions = run.potions.map((p, i) =>
     `<div class="potion ${p ? '' : 'empty'}" data-potion="${i}" title="${esc(potionTitle(p))}">${p ? POTIONS[p].icon : '·'}</div>`).join('');
   screen.innerHTML = `
@@ -159,7 +161,7 @@ function renderCombat() {
       <div id="potions">${potions}</div>
       <div id="energy-orb" title="Energy"><div class="num">${combat.energy}<span style="font-size:22px">/${combat.maxEnergy}</span></div><div class="lbl">ENERGY</div></div>
       <div class="pile" id="draw-pile"><div class="stack">🂠<div class="count">${combat.drawPile.length}</div></div>Draw</div>
-      <div id="hand">${hand || '<div style="color:var(--dim);font-style:italic;padding-bottom:90px">Hand empty — end your turn.</div>'}</div>
+      <div id="hand" style="transform: scale(${handScale})">${hand || '<div style="color:var(--dim);font-style:italic;padding-bottom:90px">Hand empty — end your turn.</div>'}</div>
       <div class="pile" id="discard-pile"><div class="stack">♻<div class="count">${combat.discardPile.length}</div></div>Discard</div>
       <div class="pile" id="exhaust-pile"><div class="stack">🔥<div class="count">${combat.exhaustPile.length}</div></div>Exhaust</div>
       <button class="btn big" id="end-turn" ${busy || combat.over ? 'disabled' : ''}>End Turn ⏭</button>
@@ -442,6 +444,19 @@ function showEvent() {
     el.onclick = () => resolveEvent(ev.choices[Number(el.dataset.choice)].effect);
   });
 }
+// Event HP loss honours the Phoenix Feather, same as combat damage.
+// Returns 'alive', 'phoenix' (revived), or 'dead'.
+function eventHurt(amount) {
+  run.hp -= amount;
+  if (run.hp > 0) return 'alive';
+  if (run.relics.includes('phoenix') && !run.phoenixUsed) {
+    run.phoenixUsed = true;
+    run.hp = Math.ceil(run.maxHp * 0.3);
+    return 'phoenix';
+  }
+  run.hp = 0;
+  return 'dead';
+}
 function resolveEvent(effect) {
   const done = (msg) => { if (msg) toast(msg); showMap('Choose the next room.'); };
   if (effect === 'heal18') { sfx.heal(); return done(`❤ Healed ${heal(run, 18)} HP`); }
@@ -468,16 +483,20 @@ function resolveEvent(effect) {
     return done('🎲 The dice betray you. -50 gold');
   }
   if (effect === 'bloodRare') {
-    run.hp -= 8;
+    const fate = eventHurt(8);
     const rares = Object.keys(CARDS).filter((id) => CARDS[id].rarity === 'rare');
     const id = run.rng.pick(rares); run.deck.push({ id, up: false });
-    if (run.hp <= 0) { run.hp = 0; return showEnd(false); }
-    return done(`🩸 ${CARDS[id].name} joins your deck`);
+    if (fate === 'dead') return showEnd(false);
+    return done(fate === 'phoenix'
+      ? `🪶 Phoenix Feather revives you! ${CARDS[id].name} joins your deck`
+      : `🩸 ${CARDS[id].name} joins your deck`);
   }
   if (effect === 'wellGold') {
-    run.hp -= 6; gainGold(run, 90); sfx.gold();
-    if (run.hp <= 0) { run.hp = 0; return showEnd(false); }
-    return done('🪙 +90 gold from the depths');
+    const fate = eventHurt(6); gainGold(run, 90); sfx.gold();
+    if (fate === 'dead') return showEnd(false);
+    return done(fate === 'phoenix'
+      ? '🪶 Phoenix Feather revives you! +90 gold from the depths'
+      : '🪙 +90 gold from the depths');
   }
   return done(null);
 }
@@ -522,7 +541,7 @@ function showHelp() {
       beat 💀 elites for relics, rest, shop, and gamble — then face
       <b>The Cinder King</b> on floor 15. Die, and the run ends.</div>
     <div><h3>Combat</h3>
-      Each turn: <b>3 Energy</b>, draw 5. Click a card (or press 1–9);
+      Each turn: <b>3 Energy</b>, draw 5. Click a card (or press 1–9, 0 for the tenth);
       targeted cards then ask for an enemy. <b>E</b> ends the turn.
       Enemy <b>intents</b> above their heads show exactly what they will do —
       Block before big hits!</div>
@@ -574,6 +593,12 @@ document.getElementById('btn-sound').onclick = (e) => {
   e.currentTarget.textContent = isMuted() ? '🔇' : '🔊';
 };
 addEventListener('keydown', (e) => {
+  // Typing a seed must not trigger D/H/M/E or card hotkeys.
+  if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA'
+      || e.target.isContentEditable)) {
+    if (e.key === 'Escape') e.target.blur();
+    return;
+  }
   if (e.key === 'Escape') {
     if (!overlay.classList.contains('hidden')) return closeOverlay();
     if (selected !== null || potionArmed !== null) {
@@ -581,13 +606,15 @@ addEventListener('keydown', (e) => {
     }
     return;
   }
+  // While an overlay (deck/help/pick) is open, game keys stay inert.
+  if (!overlay.classList.contains('hidden')) return;
   if (e.key === 'm' || e.key === 'M') return document.getElementById('btn-sound').click();
   if (e.key === 'h' || e.key === 'H') return showHelp();
   if (e.key === 'd' || e.key === 'D') return showDeck();
   if (view !== 'combat' || busy) return;
   if (e.key === 'e' || e.key === 'E' || e.key === ' ') { e.preventDefault(); doEndTurn(); }
-  const num = Number(e.key);
-  if (num >= 1 && num <= 9 && combat.hand[num - 1]) clickCard(num - 1);
+  const num = e.key === '0' ? 10 : Number(e.key);
+  if (num >= 1 && num <= 10 && combat.hand[num - 1]) clickCard(num - 1);
 });
 
 /* Screenshot staging (?shot=combat|map|reward|boss): builds a real mid-run

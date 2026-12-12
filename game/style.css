@@ -148,8 +148,17 @@ h1.title { font-size: 76px; letter-spacing: 8px; text-align: center; color: var(
   display: flex; align-items: center; justify-content: center; transition: all .15s; }
 .potion:hover { border-color: var(--ember); transform: scale(1.12); }
 .potion.empty { opacity: .32; cursor: default; }
-#hand { position: absolute; left: 240px; right: 240px; bottom: 2px; height: 228px;
-  display: flex; justify-content: center; align-items: flex-end; }
+#hand { position: absolute; left: 240px; right: 240px; bottom: 16px; height: 212px;
+  display: flex; justify-content: center; align-items: flex-end;
+  transform-origin: bottom center; }
+/* In-hand cards are a touch smaller and barely overlap, so the full card
+   text stays inside the 720px stage and clear of its neighbours even at
+   the fan's rotated extremes. Reward/shop/deck cards keep the big size. */
+#hand .card { width: 150px; height: 200px; margin: 0 -6px; }
+#hand .card .cname { min-height: 33px; font-size: 15.5px; }
+#hand .card .cart { height: 56px; }
+#hand .card .ctype { font-size: 10px; letter-spacing: 1px; white-space: nowrap; }
+#hand .card .ctext { font-size: 14px; padding: 4px 9px; }
 .card { position: relative; width: 158px; height: 214px; flex: 0 0 auto; margin: 0 -13px;
   border-radius: 13px; padding: 9px 10px; cursor: pointer; color: #2b1a0d;
   background: linear-gradient(165deg, #f7ead0, #e8d3ab 55%, #d9bd8a);
@@ -184,15 +193,15 @@ h1.title { font-size: 76px; letter-spacing: 8px; text-align: center; color: var(
 .card.pickable:hover { border-color: var(--ember); }
 
 /* ---------- map ---------- */
-#map-wrap { height: 100%; display: flex; flex-direction: column; align-items: center; padding: 12px; }
-#map-title { font-size: 30px; letter-spacing: 3px; color: var(--ember2); text-shadow: 0 2px 8px #000; }
-#map-sub { color: var(--dim); font-style: italic; margin-bottom: 4px; }
-#map-svg { flex: 1; width: 980px; }
+#map-wrap { height: 100%; display: flex; flex-direction: column; align-items: center; padding: 8px 12px 4px; }
+#map-title { font-size: 27px; letter-spacing: 3px; color: var(--ember2); text-shadow: 0 2px 8px #000; }
+#map-sub { color: var(--dim); font-style: italic; margin-bottom: 2px; }
+#map-svg { flex: 1; width: 980px; min-height: 0; }
 .map-node { cursor: default; }
 .map-node.avail { cursor: pointer; }
 .map-node.avail circle.ring { animation: nodePulse 1.3s ease-in-out infinite; }
 @keyframes nodePulse { 0%,100% { stroke-width: 3; } 50% { stroke-width: 7; } }
-.map-legend { display: flex; gap: 20px; font-size: 15px; color: var(--dim); padding-bottom: 8px; }
+.map-legend { display: flex; gap: 20px; font-size: 14.5px; color: var(--dim); padding: 2px 0 4px; }
 
 /* ---------- reward / shop / event / rest ---------- */
 .choice-row { display: flex; gap: 26px; justify-content: center; align-items: flex-start; }
